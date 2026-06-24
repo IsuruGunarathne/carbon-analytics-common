@@ -45,6 +45,9 @@ import org.wso2.carbon.event.output.adapter.core.OutputEventAdapterConfiguration
 import org.wso2.carbon.event.output.adapter.core.exception.OutputEventAdapterException;
 import org.wso2.carbon.event.output.adapter.core.exception.OutputEventAdapterRuntimeException;
 import org.wso2.carbon.event.output.adapter.core.exception.TestConnectionNotSupportedException;
+import org.wso2.carbon.event.output.adapter.core.security.OutputAdapterUrlSsrfGuard;
+import org.wso2.carbon.event.output.adapter.core.security.SsrfPolicyProviderHolder;
+import org.wso2.carbon.event.output.adapter.core.security.SsrfPolicyViolationException;
 import org.wso2.carbon.event.output.adapter.soap.internal.util.SoapEventAdapterConstants;
 import org.wso2.carbon.utils.ServerConstants;
 
@@ -187,6 +190,15 @@ public class SoapEventAdapter implements OutputEventAdapter {
     public void publish(Object message, Map<String, String> dynamicProperties) {
 
         String url = dynamicProperties.get(SoapEventAdapterConstants.ADAPTER_CONF_SOAP_URL);
+        try {
+            OutputAdapterUrlSsrfGuard.assertUrlValueAllowed(
+                    SoapEventAdapterConstants.ADAPTER_CONF_SOAP_URL, url,
+                    SsrfPolicyProviderHolder.getSsrfPolicyProvider(),
+                    PrivilegedCarbonContext.getThreadLocalCarbonContext().getTenantDomain());
+        } catch (SsrfPolicyViolationException e) {
+            log.warn("SSRF: dropping SOAP event-publish to blocked URL '" + url + "': " + e.getMessage());
+            return;
+        }
         String userName = dynamicProperties.get(SoapEventAdapterConstants.ADAPTER_CONF_SOAP_USERNAME);
         String password = dynamicProperties.get(SoapEventAdapterConstants.ADAPTER_CONF_SOAP_PASSWORD);
         Map<String, String> soapHeaders = this.extractHeaders(dynamicProperties.get(
