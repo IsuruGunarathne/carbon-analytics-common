@@ -28,6 +28,9 @@ import org.wso2.carbon.databridge.commons.StreamDefinition;
 import org.wso2.carbon.event.output.adapter.core.OutputEventAdapterSchema;
 import org.wso2.carbon.event.output.adapter.core.OutputEventAdapterService;
 import org.wso2.carbon.event.output.adapter.core.Property;
+import org.wso2.carbon.event.output.adapter.core.security.OutputAdapterUrlSsrfGuard;
+import org.wso2.carbon.event.output.adapter.core.security.SsrfPolicyProviderHolder;
+import org.wso2.carbon.event.output.adapter.core.security.SsrfPolicyViolationException;
 import org.wso2.carbon.event.publisher.core.EventPublisherDeployer;
 import org.wso2.carbon.event.publisher.core.EventPublisherService;
 import org.wso2.carbon.event.publisher.core.config.EventPublisherConfiguration;
@@ -380,6 +383,19 @@ public class CarbonEventPublisherService implements EventPublisherService {
 
     public void addEventPublisherConfiguration(EventPublisherConfiguration eventPublisherConfiguration)
             throws EventPublisherConfigurationException {
+
+        // SSRF gate: validate output-adapter URL/host static properties before the publisher is
+        // created. This convergence point is reached by SOAP-DTO add, SOAP-XML add/edit, and the
+        // file-drop deployer — but NOT by apimgt's programmatic OutputEventAdapterService.create(),
+        // so apimgt's internal publishers (tcp://localhost throttle/recommendation) stay exempt.
+        try {
+            String tenantDomain = PrivilegedCarbonContext.getThreadLocalCarbonContext().getTenantDomain();
+            OutputAdapterUrlSsrfGuard.assertConfigUrlsAllowed(
+                    eventPublisherConfiguration.getToAdapterConfiguration(),
+                    SsrfPolicyProviderHolder.getSsrfPolicyProvider(), tenantDomain);
+        } catch (SsrfPolicyViolationException e) {
+            throw new EventPublisherConfigurationException(e.getMessage(), e);
+        }
 
         int tenantId = PrivilegedCarbonContext.getThreadLocalCarbonContext().getTenantId();
 
