@@ -28,6 +28,9 @@ import org.wso2.carbon.event.output.adapter.core.OutputEventAdapterService;
 import org.wso2.carbon.event.output.adapter.core.Property;
 import org.wso2.carbon.event.output.adapter.core.exception.OutputEventAdapterException;
 import org.wso2.carbon.event.output.adapter.core.exception.TestConnectionNotSupportedException;
+import org.wso2.carbon.event.output.adapter.core.security.OutputAdapterUrlSsrfGuard;
+import org.wso2.carbon.event.output.adapter.core.security.SsrfPolicyProviderHolder;
+import org.wso2.carbon.event.output.adapter.core.security.SsrfPolicyViolationException;
 import org.wso2.carbon.event.publisher.admin.internal.PropertyAttributeTypeConstants;
 import org.wso2.carbon.event.publisher.admin.internal.ds.EventPublisherAdminServiceValueHolder;
 import org.wso2.carbon.event.publisher.core.EventPublisherService;
@@ -945,6 +948,18 @@ public class EventPublisherAdminService extends AbstractAdmin {
 
             constructOutputAdapterRelatedConfigs(eventPublisherName, eventAdapterType, outputPropertyConfiguration,
                     eventPublisherConfiguration, messageFormat);
+
+            // SSRF gate: validate the adapter URL/host before testing the live connection. For JMS
+            // this is a one-shot SSRF (JMSEventAdapter.testConnect() connects to
+            // java.naming.provider.url with no event needed).
+            try {
+                String tenantDomain = PrivilegedCarbonContext.getThreadLocalCarbonContext().getTenantDomain();
+                OutputAdapterUrlSsrfGuard.assertConfigUrlsAllowed(
+                        eventPublisherConfiguration.getToAdapterConfiguration(),
+                        SsrfPolicyProviderHolder.getSsrfPolicyProvider(), tenantDomain);
+            } catch (SsrfPolicyViolationException e) {
+                throw new AxisFault(e.getMessage(), e);
+            }
 
             EventPublisherAdminServiceValueHolder.getOutputEventAdapterService()
                     .testConnection(eventPublisherConfiguration.getToAdapterConfiguration());
