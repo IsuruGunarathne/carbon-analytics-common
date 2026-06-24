@@ -29,6 +29,8 @@ import org.wso2.carbon.event.output.adapter.core.OutputEventAdapterFactory;
 import org.wso2.carbon.event.output.adapter.core.OutputEventAdapterService;
 import org.wso2.carbon.event.output.adapter.core.internal.CarbonOutputEventAdapterService;
 import org.wso2.carbon.event.output.adapter.core.internal.util.EventAdapterConfigHelper;
+import org.wso2.carbon.event.output.adapter.core.security.SsrfPolicyProvider;
+import org.wso2.carbon.event.output.adapter.core.security.SsrfPolicyProviderHolder;
 import org.wso2.carbon.securevault.SecretCallbackHandlerService;
 import org.wso2.carbon.utils.ConfigurationContextService;
 
@@ -109,6 +111,20 @@ public class OutputEventAdapterServiceDS {
 
         OutputEventAdapterServiceValueHolder.getCarbonOutputEventAdapterService().unRegisterEventAdapterFactory
                 (outputEventAdapterFactory);
+    }
+
+    @Reference(
+            name = "ssrf.policy.provider",
+            service = SsrfPolicyProvider.class,
+            cardinality = ReferenceCardinality.OPTIONAL,
+            policy = ReferencePolicy.DYNAMIC,
+            unbind = "unsetSsrfPolicyProvider")
+    protected void setSsrfPolicyProvider(SsrfPolicyProvider ssrfPolicyProvider) {
+        SsrfPolicyProviderHolder.setSsrfPolicyProvider(ssrfPolicyProvider);
+    }
+
+    protected void unsetSsrfPolicyProvider(SsrfPolicyProvider ssrfPolicyProvider) {
+        SsrfPolicyProviderHolder.setSsrfPolicyProvider(null);
     }
 
     @Reference(
