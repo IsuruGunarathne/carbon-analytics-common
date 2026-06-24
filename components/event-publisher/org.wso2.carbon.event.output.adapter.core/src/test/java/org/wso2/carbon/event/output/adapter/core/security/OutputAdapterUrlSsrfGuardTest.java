@@ -85,6 +85,29 @@ public class OutputAdapterUrlSsrfGuardTest {
     }
 
     @Test
+    public void metaBrokerListIpv6KeepsBrackets() throws Exception {
+        SsrfPolicyProvider p = allowAll();
+        OutputAdapterUrlSsrfGuard.assertUrlValueAllowed(
+                "meta.broker.list", "[::1]:9092,[2001:db8::1]:9092", p, "t");
+        ArgumentCaptor<String> cap = ArgumentCaptor.forClass(String.class);
+        Mockito.verify(p, Mockito.times(2)).validate(cap.capture(), Mockito.eq("t"));
+        List<String> urls = cap.getAllValues();
+        Assert.assertTrue(urls.get(0).contains("[::1]"), urls.toString());
+        Assert.assertTrue(urls.get(1).contains("[2001:db8::1]"), urls.toString());
+    }
+
+    @Test(expectedExceptions = SsrfPolicyViolationException.class)
+    public void metaBrokerListStripsUserinfo() throws Exception {
+        OutputAdapterUrlSsrfGuard.assertUrlValueAllowed(
+                "meta.broker.list", "user:pass@evil.internal:9092", blockHost("evil.internal"), "t");
+    }
+
+    @Test(expectedExceptions = SsrfPolicyViolationException.class)
+    public void networkedButNoHostFailsClosed() throws Exception {
+        OutputAdapterUrlSsrfGuard.assertUrlValueAllowed("http.url", "http://", allowAll(), "t");
+    }
+
+    @Test
     public void cassandraHostsValidatesEachHost() throws Exception {
         SsrfPolicyProvider p = allowAll();
         OutputAdapterUrlSsrfGuard.assertUrlValueAllowed("hosts", "h1,h2,h3", p, "t");

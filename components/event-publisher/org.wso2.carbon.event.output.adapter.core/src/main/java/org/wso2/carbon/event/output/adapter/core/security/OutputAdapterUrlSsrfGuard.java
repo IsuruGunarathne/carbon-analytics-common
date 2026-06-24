@@ -109,7 +109,7 @@ public final class OutputAdapterUrlSsrfGuard {
         return out;
     }
 
-    /** host1:port1,host2:port2 (kafka). */
+    /** host1:port1,host2:port2 (kafka); handles [IPv6] literals and strips userinfo. */
     private static List<String> extractBareHostPortList(String value) {
         List<String> out = new ArrayList<>();
         for (String token : value.split(",")) {
@@ -117,13 +117,27 @@ public final class OutputAdapterUrlSsrfGuard {
             if (t.isEmpty()) {
                 continue;
             }
-            int idx = t.lastIndexOf(':');
-            String host = (idx > 0) ? t.substring(0, idx) : t;
+            String host = hostFromBareAuthority(t);
             if (!host.isEmpty()) {
                 out.add(host);
             }
         }
         return out;
+    }
+
+    /** Extract the host literal from a bare host[:port] token: strips userinfo, keeps an [IPv6] literal. */
+    private static String hostFromBareAuthority(String token) {
+        String t = token.trim();
+        int at = t.lastIndexOf('@');
+        if (at >= 0) {
+            t = t.substring(at + 1);
+        }
+        if (t.startsWith("[")) {
+            int end = t.indexOf(']');
+            return (end > 0) ? t.substring(0, end + 1) : t;
+        }
+        int colon = t.lastIndexOf(':');
+        return (colon > 0) ? t.substring(0, colon) : t;
     }
 
     /** host1,host2 (cassandra). */
